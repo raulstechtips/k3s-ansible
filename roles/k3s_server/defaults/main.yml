@@ -6,6 +6,9 @@ k3s_server_config_mode: "0644"
 systemd_dir: "/etc/systemd/system"  # noqa var-naming[no-role-prefix]
 api_port: 6443  # noqa var-naming[no-role-prefix]
 kubeconfig: ~/.kube/config.new  # noqa var-naming[no-role-prefix]
+# false: the first server keeps the admin kubeconfig, and the control node
+# does not get a copy.
+k3s_server_kubeconfig_fetch: true
 user_kubectl: true  # noqa var-naming[no-role-prefix]
 cluster_context: k3s-ansible  # noqa var-naming[no-role-prefix]
 server_group: server  # noqa var-naming[no-role-prefix]

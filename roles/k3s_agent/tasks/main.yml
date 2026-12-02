@@ -67,6 +67,7 @@
 - name: Get the token from the first server
   when: token is not defined and hostvars[groups[server_group][0]].random_token is defined
   # noqa var-naming[no-role-prefix]
+  no_log: true
   ansible.builtin.set_fact:
     token: "{{ hostvars[groups[server_group][0]].random_token }}"
 
@@ -81,11 +82,13 @@
     line: "{{ item }}"
   loop: "{{ extra_service_envs }}"
 
+# With agent_token set, the agent joins with it instead of the server token.
 - name: Delete any existing token from the environment if different from the new one
+  no_log: true
   ansible.builtin.lineinfile:
     state: absent
     path: "{{ k3s_agent_env_file }}"
-    regexp: "^K3S_TOKEN=\\s*(?!{{ token | regex_escape }}\\s*$)"
+    regexp: "^K3S_TOKEN=\\s*(?!{{ agent_token | default(token) | regex_escape }}\\s*$)"
 
 - name: Add the token for joining the cluster to the environment
   no_log: true # avoid logging the server token
@@ -93,7 +96,7 @@
     path: "{{ k3s_agent_env_file }}"
     line: "{{ item }}"
   loop:
-    - "K3S_TOKEN={{ token }}"
+    - "K3S_TOKEN={{ agent_token | default(token) }}"
 
 # Always restart so a re-run of site.yml — whether it changed the agent config
 # or bumped k3s_version — reliably brings the agent onto the new state. The

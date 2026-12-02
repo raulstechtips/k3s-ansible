@@ -31,8 +31,16 @@
     # If token is provided, add it to the config
     - name: Add token to server config
       when: token is defined
+      no_log: true
       ansible.builtin.set_fact:
         k3s_server_config: "{{ k3s_server_config | combine({'token': token}) }}"
+
+    # With agent_token set, agents join with it and cannot join as a server.
+    - name: Add agent token to server config
+      when: agent_token is defined
+      no_log: true
+      ansible.builtin.set_fact:
+        k3s_server_config: "{{ k3s_server_config | combine({'agent-token': agent_token}) }}"
 
     - name: Determine if tls-san is already in config or args
       # noqa var-naming[no-role-prefix]
@@ -56,6 +64,7 @@
         - api_endpoint != ansible_facts['hostname']
         - not (_api_endpoint_in_config | trim | bool)
         - not (_api_endpoint_in_args | trim | bool)
+      no_log: true
       ansible.builtin.set_fact:
         k3s_server_config: "{{ k3s_server_config | combine({'tls-san': api_endpoint}) }}"
 
@@ -64,6 +73,7 @@
         - (groups[server_group] | length) > 1
         - inventory_hostname == groups[server_group][0] or ansible_host == groups[server_group][0]
         - not use_external_database
+      no_log: true
       ansible.builtin.set_fact:
         k3s_server_config: "{{ k3s_server_config | combine({'cluster-init': true}) }}"
 
@@ -71,12 +81,14 @@
     # server: https://{{ api_endpoint }}:{{ api_port }}
     - name: Add server URL to server config for joining servers in HA-IC setup
       when: (groups[server_group] | length) > 1 and inventory_hostname != groups[server_group][0] and not use_external_database
+      no_log: true
       ansible.builtin.set_fact:
         k3s_server_config: "{{ k3s_server_config | combine({'server': 'https://' + (api_endpoint | ansible.utils.ipwrap) + ':' + api_port | string}) }}"
 
     # If the user has provided additional server config, merge it with the generated config
     - name: Merge user server config with generated server config
       when: server_config_yaml is defined
+      no_log: true
       ansible.builtin.set_fact:
         k3s_server_config: "{{ k3s_server_config | combine(server_config_yaml | from_yaml) }}"
 
@@ -154,6 +166,7 @@
   block:
     - name: Convert server config to YAML and write to file
       when: not ansible_check_mode
+      no_log: true
       ansible.builtin.copy:
         content: "{{ k3s_server_config | to_nice_yaml }}"
         dest: "/etc/rancher/k3s/config.yaml"
@@ -161,6 +174,7 @@
       register: k3s_server_config_result
 
     - name: Delete any existing token from the environment if different from the new one
+      no_log: true
       ansible.builtin.lineinfile:
         state: absent
         path: "{{ k3s_server_env_file }}"
@@ -187,6 +201,7 @@
 
     - name: Check whether kubectl is installed on control node
       # noqa var-naming[no-role-prefix]
+      when: k3s_server_kubeconfig_fetch | bool
       ansible.builtin.command: 'kubectl'
       register: kubectl_installed
       tags: kubeconfig
@@ -199,7 +214,9 @@
     # If no changes are found, we can skip copying the kubeconfig to the control node.
     # This is dependent on the speed of the target node for k3s startup time, so retries are used.
     - name: Copy k3s.yaml to second file
-      when: not ansible_check_mode
+      when:
+        - k3s_server_kubeconfig_fetch | bool
+        - not ansible_check_mode
       ansible.builtin.copy:
         src: /etc/rancher/k3s/k3s.yaml
         dest: /etc/rancher/k3s/k3s-copy.yaml
@@ -211,6 +228,7 @@
 
     - name: Apply K3S kubeconfig to control node
       when:
+        - k3s_server_kubeconfig_fetch | bool
         - kubectl_installed.rc == 0 and (k3s_server_copy_yaml.changed or 'kubeconfig' in ansible_run_tags)
       block:
         - name: Copy kubeconfig to control node
@@ -260,12 +278,14 @@
             path: /var/lib/rancher/k3s/server/token
 
         - name: Read node-token from first server
+          no_log: true
           ansible.builtin.slurp:
             src: /var/lib/rancher/k3s/server/token
           register: k3s_server_node_token
 
         - name: Store random token for later servers
           # noqa var-naming[no-role-prefix]
+          no_log: true
           ansible.builtin.set_fact:
             random_token: "{{ k3s_server_node_token.content | b64decode | regex_replace('\n', '') }}"
 
@@ -277,11 +297,13 @@
     - name: Get token from first server if needed
       when: token is not defined and hostvars[groups[server_group][0]].random_token is defined
       # noqa var-naming[no-role-prefix]
+      no_log: true
       ansible.builtin.set_fact:
         k3s_server_config: "{{ k3s_server_config | combine({'token': hostvars[groups[server_group][0]].random_token}) }}"
 
     - name: Convert server config to YAML and write to file
       when: not ansible_check_mode
+      no_log: true
       ansible.builtin.copy:
         content: "{{ k3s_server_config | to_nice_yaml }}"
         dest: "/etc/rancher/k3s/config.yaml"
@@ -289,6 +311,7 @@
       register: k3s_server_config_result
 
     - name: Delete any existing token from the environment if different from the new one
+      no_log: true
       ansible.builtin.lineinfile:
         state: absent
         path: "{{ k3s_server_env_file }}"

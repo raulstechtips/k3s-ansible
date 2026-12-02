@@ -34,14 +34,19 @@ already upstream. Set it to `"0600"`, because the file holds the tokens.
    (once).
 2. `git fetch upstream main`, then merge `upstream/main` into a new branch.
    Do not fetch the upstream tags: this fork has its own release tags.
-3. Resolve the conflicts. Keep the upstream change and our variable.
-4. Open a pull request, and add a line under `## [Unreleased]` in
-   `CHANGELOG.md`, for example "Merge upstream main at `<sha>`".
+3. Resolve the conflicts:
+   - In the roles, keep the upstream change and our variable.
+   - In `CHANGELOG.md`, always keep our file: `git checkout --ours CHANGELOG.md`.
+     The upstream changes stay in the upstream changelog.
+4. Add a line under `## [Unreleased]` in `CHANGELOG.md`, for example
+   "Merge upstream `k3s-io/k3s-ansible` at `<sha>` (upstream release 1.2.3)",
+   and open a pull request.
 
 ## Releases
 
-`CHANGELOG.md` keeps the upstream history below our `## [Unreleased]`
-section. Add each change under `## [Unreleased]` in the same pull request.
+`CHANGELOG.md` records only the changes of this fork, in the Keep a Changelog
+format of the other HomeLab repositories. Add each change under
+`## [Unreleased]` in the same pull request.
 
 To make a release, open the `main` job of this repository in Jenkins, click
 **Build with Parameters**, and set `RELEASE_VERSION` (`X.Y.Z`, higher than the
